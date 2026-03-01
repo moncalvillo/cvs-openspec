@@ -1,14 +1,14 @@
 # Firebase Setup Guide
 
-Este documento explica cómo configurar Firebase para el backend de la aplicación.
+This document explains how to configure Firebase for the application backend.
 
-## Estructura de Firestore
+## Firestore Structure
 
 ### Collections
 
 #### 1. `devices`
 
-Almacena los dispositivos registrados.
+Stores registered devices.
 
 ```
 devices/{deviceId}
@@ -18,14 +18,14 @@ devices/{deviceId}
 
 #### 2. `rooms`
 
-Almacena las salas creadas.
+Stores created rooms.
 
 ```
 rooms/{roomId}
   - name: string
-  - description: string (opcional)
-  - created_by: string (device_id del creador)
-  - invite_code: string (7 caracteres, único)
+  - description: string (optional)
+  - created_by: string (creator's device_id)
+  - invite_code: string (7 characters, unique)
   - score_edit_policy: "own" | "any"
   - max_members: number | null
   - member_count: number
@@ -35,7 +35,7 @@ rooms/{roomId}
 
 #### 3. `rooms/{roomId}/members` (Subcollection)
 
-Miembros de cada sala.
+Members of each room.
 
 ```
 rooms/{roomId}/members/{deviceId}
@@ -46,44 +46,44 @@ rooms/{roomId}/members/{deviceId}
   - joined_at: timestamp
 ```
 
-## Configuración del Proyecto Firebase
+## Firebase Project Configuration
 
-### 1. Crear Proyecto Firebase
+### 1. Create Firebase Project
 
-1. Ve a [Firebase Console](https://console.firebase.google.com/)
-2. Crea un nuevo proyecto o selecciona uno existente
-3. Habilita Firestore Database en modo producción
+1. Go to [Firebase Console](https://console.firebase.google.com/)
+2. Create a new project or select an existing one
+3. Enable Firestore Database in production mode
 
-### 2. Obtener Credenciales de Service Account
+### 2. Get Service Account Credentials
 
-1. Ve a Project Settings → Service Accounts
-2. Haz clic en "Generate new private key"
-3. Descarga el archivo JSON con las credenciales
-4. Extrae los siguientes valores del archivo JSON:
+1. Go to Project Settings → Service Accounts
+2. Click "Generate new private key"
+3. Download the JSON file with credentials
+4. Extract the following values from the JSON file:
    - `project_id`
    - `private_key`
    - `client_email`
 
-### 3. Configurar Variables de Entorno
+### 3. Configure Environment Variables
 
-Edita `api/.env` con tus credenciales:
+Edit `api/.env` with your credentials:
 
 ```bash
 DATABASE_PROVIDER=firebase
 
-FIREBASE_PROJECT_ID=tu-proyecto-id
-FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@tu-proyecto.iam.gserviceaccount.com
-FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nTu clave privada aquí\n-----END PRIVATE KEY-----\n"
+FIREBASE_PROJECT_ID=your-project-id
+FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@your-project.iam.gserviceaccount.com
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nYour private key here\n-----END PRIVATE KEY-----\n"
 
 PORT=3000
 NODE_ENV=development
 ```
 
-**Importante**: La clave privada debe incluir los saltos de línea `\n` y estar entre comillas dobles.
+**Important**: The private key must include line breaks `\n` and be enclosed in double quotes.
 
 ## Firestore Security Rules
 
-Configura las siguientes reglas de seguridad en Firestore Console:
+Configure the following security rules in Firestore Console:
 
 ```javascript
 rules_version = '2';
@@ -120,31 +120,30 @@ service cloud.firestore {
 }
 ```
 
-**Nota**: Estas reglas permiten operaciones sin autenticación de Firebase Auth porque usamos autenticación basada en device ID en el backend. Para producción, considera implementar Firebase Auth.
+**Note**: These rules allow operations without Firebase Auth because we use device ID-based authentication in the backend. For production, consider implementing Firebase Auth.
 
-## Índices de Firestore
+## Firestore Indexes
 
-Firestore creará automáticamente índices simples, pero para consultas compuestas necesitas crear índices manualmente:
+Firestore automatically creates simple indexes, but for composite queries you need to manually create indexes:
 
-### Índices Requeridos
+### Required Indexes
 
 1. **Rooms by invite_code**
    - Collection: `rooms`
    - Fields: `invite_code` (Ascending)
 
-2. **Members by room and score**
+2. **Members by device_id (Collection Group)**
    - Collection Group: `members`
    - Fields:
-     - `room_id` (Ascending)
-     - `score` (Descending)
+     - `device_id` (Ascending)
 
-Firestore te mostrará un enlace en la consola cuando intentes ejecutar una consulta que requiera un índice.
+Firestore will show you a link in the console when you try to execute a query that requires an index.
 
-## Migración desde Supabase
+## Migration from Supabase
 
-Si estás migrando desde Supabase, sigue estos pasos:
+If you're migrating from Supabase, follow these steps:
 
-### 1. Exportar Datos de Supabase
+### 1. Export Data from Supabase
 
 ```sql
 -- Export devices
@@ -157,9 +156,9 @@ COPY (SELECT * FROM rooms) TO '/tmp/rooms.csv' CSV HEADER;
 COPY (SELECT * FROM room_members) TO '/tmp/room_members.csv' CSV HEADER;
 ```
 
-### 2. Importar a Firestore
+### 2. Import to Firestore
 
-Usa el script de migración (crear script aparte si es necesario) o importa manualmente:
+Use a migration script (create separate script if needed) or import manually:
 
 ```typescript
 // Example import script
@@ -189,21 +188,21 @@ fs.createReadStream("devices.csv")
       });
   });
 
-// Similar para rooms y members...
+// Similar for rooms and members...
 ```
 
 ## Testing
 
-### Probar Conexión
+### Test Connection
 
 ```bash
 cd api
 npm run dev
 ```
 
-El servidor debería iniciar sin errores si las credenciales son correctas.
+The server should start without errors if credentials are correct.
 
-### Probar Endpoints
+### Test Endpoints
 
 ```bash
 # Register device
@@ -216,43 +215,104 @@ curl -X POST http://localhost:3000/api/rooms \
   -H "Content-Type: application/json" \
   -H "X-Device-ID: 550e8400-e29b-41d4-a716-446655440000" \
   -d '{"name": "Test Room", "maxMembers": 10, "scoreEditPolicy": "any"}'
+
+# Join room
+curl -X POST http://localhost:3000/api/rooms/join/ABCD123 \
+  -H "Content-Type: application/json" \
+  -H "X-Device-ID: 550e8400-e29b-41d4-a716-446655440000" \
+  -d '{"displayName": "Player 1"}'
+
+# Get scoreboard
+curl -X GET http://localhost:3000/api/rooms/{roomId}/scoreboard \
+  -H "X-Device-ID: 550e8400-e29b-41d4-a716-446655440000"
 ```
+
+### Run Test Script
+
+```bash
+cd api
+bash test-endpoints.sh
+```
+
+This script tests all 13 API endpoints with a complete E2E flow.
 
 ## Troubleshooting
 
 ### Error: "PERMISSION_DENIED"
 
-- Verifica que las Security Rules estén configuradas correctamente
-- Asegúrate de que el device_id existe en la colección `devices`
+- Verify that Security Rules are configured correctly
+- Ensure the device_id exists in the `devices` collection
 
 ### Error: "Invalid private key"
 
-- Verifica que la clave privada tenga los saltos de línea `\n` correctos
-- Asegúrate de que esté entre comillas dobles en el archivo `.env`
+- Verify that the private key has correct line breaks `\n`
+- Make sure it's enclosed in double quotes in the `.env` file
 
 ### Error: "Project not found"
 
-- Verifica que el `FIREBASE_PROJECT_ID` sea correcto
-- Asegúrate de que el proyecto esté habilitado en Firebase Console
+- Verify that `FIREBASE_PROJECT_ID` is correct
+- Ensure the project is enabled in Firebase Console
 
 ### Firestore: "Missing or insufficient permissions"
 
-- Revisa las Security Rules en Firestore Console
-- Verifica que el Service Account tenga los permisos necesarios
+- Review Security Rules in Firestore Console
+- Verify that the Service Account has necessary permissions
 
-## Monitoreo
+### Error: "FAILED_PRECONDITION" (9)
 
-- **Firebase Console**: Revisa el uso de Firestore y errores
-- **Logs**: `firebase functions:log` (si usas Cloud Functions)
-- **Backend Logs**: Los errores se imprimen en la consola del servidor Express
+- Missing Firestore index for collection group query
+- Go to Firebase Console → Firestore → Indexes
+- Create index for `members` collection group with `device_id` field
 
-## Costos
+## Monitoring
 
-Firebase Firestore tiene un plan gratuito (Spark Plan) con límites:
+- **Firebase Console**: Review Firestore usage and errors
+- **Logs**: `firebase functions:log` (if using Cloud Functions)
+- **Backend Logs**: Errors are printed to Express server console
 
-- 1 GB almacenamiento
-- 50,000 lecturas/día
-- 20,000 escrituras/día
-- 20,000 eliminaciones/día
+## Costs
 
-Para más información: https://firebase.google.com/pricing
+Firebase Firestore has a free plan (Spark Plan) with limits:
+
+- 1 GB storage
+- 50,000 reads/day
+- 20,000 writes/day
+- 20,000 deletes/day
+
+For more information: https://firebase.google.com/pricing
+
+## Repository Pattern Implementation
+
+The backend uses the Repository Pattern to abstract database operations:
+
+### Structure
+
+```
+api/
+  repositories/
+    interfaces/          # Repository contracts
+      IDeviceRepository.ts
+      IRoomRepository.ts
+      IRoomMemberRepository.ts
+    firebase/           # Firebase implementations
+      FirebaseDeviceRepository.ts
+      FirebaseRoomRepository.ts
+      FirebaseRoomMemberRepository.ts
+    factory.ts          # Provider selection logic
+    index.ts            # Singleton exports
+```
+
+### Switching Database Providers
+
+To switch between Firebase and Supabase (or add new providers):
+
+1. Set `DATABASE_PROVIDER` in `.env`:
+   ```bash
+   DATABASE_PROVIDER=firebase  # or supabase
+   ```
+
+2. Implement the repository interfaces for the new provider in `repositories/{provider}/`
+
+3. Update `repositories/factory.ts` to include the new provider
+
+This pattern ensures clean separation of concerns and makes database migrations straightforward.
