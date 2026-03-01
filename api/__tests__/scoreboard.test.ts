@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "@jest/globals";
 import request from "supertest";
 import { v4 as uuidv4 } from "uuid";
+import app from "../index";
 
 // Mock Supabase client
 jest.mock("@supabase/supabase-js");
@@ -70,9 +71,10 @@ describe("Scoreboard API", () => {
         from: jest.fn().mockReturnValue({
           select: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
-              single: jest
-                .fn()
-                .mockResolvedValue({ data: null, error: { message: "Not found" } }),
+              single: jest.fn().mockResolvedValue({
+                data: null,
+                error: { message: "Not found" },
+              }),
             }),
           }),
         }),
@@ -112,7 +114,9 @@ describe("Scoreboard API", () => {
             return {
               select: jest.fn().mockReturnValue({
                 eq: jest.fn().mockReturnValue({
-                  single: jest.fn().mockResolvedValue({ data: mockRoom, error: null }),
+                  single: jest
+                    .fn()
+                    .mockResolvedValue({ data: mockRoom, error: null }),
                 }),
               }),
             };
@@ -124,7 +128,10 @@ describe("Scoreboard API", () => {
                   single: jest.fn().mockImplementation(async () => {
                     // First call returns auth member, second returns target
                     return {
-                      data: mockSupabase.callCount === 0 ? mockMember : mockTargetMember,
+                      data:
+                        mockSupabase.callCount === 0
+                          ? mockMember
+                          : mockTargetMember,
                       error: null,
                     };
                   }),
@@ -188,7 +195,9 @@ describe("Scoreboard API", () => {
             return {
               select: jest.fn().mockReturnValue({
                 eq: jest.fn().mockReturnValue({
-                  single: jest.fn().mockResolvedValue({ data: mockRoom, error: null }),
+                  single: jest
+                    .fn()
+                    .mockResolvedValue({ data: mockRoom, error: null }),
                 }),
               }),
             };
@@ -199,7 +208,10 @@ describe("Scoreboard API", () => {
                 eq: jest.fn().mockReturnValue({
                   single: jest.fn().mockImplementation(async () => {
                     return {
-                      data: mockSupabase.callCount === 0 ? mockMember : mockTargetMember,
+                      data:
+                        mockSupabase.callCount === 0
+                          ? mockMember
+                          : mockTargetMember,
                       error: null,
                     };
                   }),
@@ -238,7 +250,9 @@ describe("Scoreboard API", () => {
             return {
               select: jest.fn().mockReturnValue({
                 eq: jest.fn().mockReturnValue({
-                  single: jest.fn().mockResolvedValue({ data: mockRoom, error: null }),
+                  single: jest
+                    .fn()
+                    .mockResolvedValue({ data: mockRoom, error: null }),
                 }),
               }),
             };
@@ -247,7 +261,9 @@ describe("Scoreboard API", () => {
             return {
               select: jest.fn().mockReturnValue({
                 eq: jest.fn().mockReturnValue({
-                  single: jest.fn().mockResolvedValue({ data: mockMember, error: null }),
+                  single: jest
+                    .fn()
+                    .mockResolvedValue({ data: mockMember, error: null }),
                 }),
               }),
               update: jest.fn().mockReturnValue({
@@ -328,6 +344,3 @@ describe("Scoreboard API", () => {
     });
   });
 });
-
-// Mock Express app (would be imported from actual app file)
-const app = {} as any;

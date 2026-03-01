@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "@jest/globals";
 import request from "supertest";
 import { v4 as uuidv4 } from "uuid";
+import app from "../index";
 
 // Mock Supabase client
 jest.mock("@supabase/supabase-js");
@@ -182,12 +183,10 @@ describe("Rooms API", () => {
         from: jest.fn().mockReturnValue({
           select: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
-              single: jest
-                .fn()
-                .mockResolvedValue({
-                  data: null,
-                  error: { message: "Not found" },
-                }),
+              single: jest.fn().mockResolvedValue({
+                data: null,
+                error: { message: "Not found" },
+              }),
             }),
           }),
         }),
@@ -360,6 +359,3 @@ describe("Rooms API", () => {
     });
   });
 });
-
-// Mock Express app (would be imported from actual app file)
-const app = {} as any;

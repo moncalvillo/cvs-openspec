@@ -85,6 +85,6 @@ describe("isValidInviteCode", () => {
 
   it("should return true for codes at boundary lengths", () => {
     expect(isValidInviteCode("ABCD")).toBe(true); // length 4
-    expect(isValidInviteCode("ABCDEFGHIJKL")).toBe(true); // length 12
+    expect(isValidInviteCode("ABCDEFGHJKMN")).toBe(true); // length 12 (sin I, L, O)
   });
 });
