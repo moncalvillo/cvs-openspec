@@ -50,9 +50,12 @@ export function isValidInviteCode(code: string): boolean {
   if (typeof code !== "string") return false;
   if (code.length < 4 || code.length > 12) return false;
 
-  // Check all characters are in BASE58_ALPHABET
-  for (const char of code) {
-    if (!BASE58_ALPHABET.includes(char)) {
+  // Check all characters are in BASE58_ALPHABET (case-insensitive)
+  const upperCode = code.toUpperCase();
+  const upperAlphabet = BASE58_ALPHABET.toUpperCase();
+
+  for (const char of upperCode) {
+    if (!upperAlphabet.includes(char)) {
       return false;
     }
   }

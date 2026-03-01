@@ -66,7 +66,9 @@ describe("isValidInviteCode", () => {
     expect(isValidInviteCode("ABC0DEF")).toBe(false); // contains 0
     expect(isValidInviteCode("ABCODEF")).toBe(false); // contains O
     expect(isValidInviteCode("ABCIDEF")).toBe(false); // contains I
-    expect(isValidInviteCode("ABClDEF")).toBe(false); // contains l
+    expect(isValidInviteCode("ABClDEF")).toBe(false); // contains l (lowercase L)
+    expect(isValidInviteCode("ABC-DEF")).toBe(false); // contains hyphen
+    expect(isValidInviteCode("ABC DEF")).toBe(false); // contains space
   });
 
   it("should return false for codes that are too short", () => {

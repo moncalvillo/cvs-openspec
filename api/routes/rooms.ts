@@ -65,7 +65,7 @@ export async function createRoom(req: Request, res: Response): Promise<void> {
     let createdRoom = null;
 
     while (attempt < MAX_INVITE_CODE_RETRIES && !success) {
-      const inviteCode = generateInviteCode(7);
+      const inviteCode = generateInviteCode(7).toUpperCase(); // Normalize to uppercase
       attempt++;
 
       try {
@@ -215,11 +215,9 @@ export async function updateRoom(req: Request, res: Response): Promise<void> {
       // Check current member count
       const currentCount = await roomMemberRepository.countByRoom(roomId);
       if (maxMembers < currentCount) {
-        res
-          .status(400)
-          .json({
-            error: "Cannot reduce max members below current member count",
-          });
+        res.status(400).json({
+          error: "Cannot reduce max members below current member count",
+        });
         return;
       }
       updates.maxMembers = maxMembers;
