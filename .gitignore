@@ -1,0 +1,6 @@
+# OpenSpec / Claude local agent state
+.claude/
+
+# (opcional) logs/caches si aparecen
+**/.cache/
+*.log
