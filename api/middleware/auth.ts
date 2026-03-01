@@ -1,10 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!,
-);
+import { deviceRepository } from "../repositories";
 
 // Extend Express Request type to include deviceId
 declare global {
@@ -45,13 +40,9 @@ export async function validateDeviceId(
     }
 
     // Verify device exists in database
-    const { data: device, error } = await supabase
-      .from("devices")
-      .select("id, device_id")
-      .eq("device_id", deviceId)
-      .single();
+    const exists = await deviceRepository.exists(deviceId);
 
-    if (error || !device) {
+    if (!exists) {
       return res.status(401).json({
         error: "Device not registered",
       });

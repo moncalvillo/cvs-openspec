@@ -67,51 +67,92 @@ class ApiClient {
   /**
    * GET request with authentication
    */
-  async get(endpoint: string, options: RequestInit = {}): Promise<Response> {
-    return this.makeRequest(endpoint, {
+  async get<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const response = await this.makeRequest(endpoint, {
       ...options,
       method: "GET",
     });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `Request failed: ${response.status}`);
+    }
+
+    return response.json();
   }
 
   /**
    * POST request with authentication
    */
-  async post(
+  async post<T = any>(
     endpoint: string,
     body?: any,
     options: RequestInit = {},
-  ): Promise<Response> {
-    return this.makeRequest(endpoint, {
+  ): Promise<T> {
+    const response = await this.makeRequest(endpoint, {
       ...options,
       method: "POST",
       body: body ? JSON.stringify(body) : undefined,
     });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `Request failed: ${response.status}`);
+    }
+
+    // DELETE returns 204 No Content, return empty object
+    if (response.status === 204) {
+      return {} as T;
+    }
+
+    return response.json();
   }
 
   /**
    * PATCH request with authentication
    */
-  async patch(
+  async patch<T = any>(
     endpoint: string,
     body?: any,
     options: RequestInit = {},
-  ): Promise<Response> {
-    return this.makeRequest(endpoint, {
+  ): Promise<T> {
+    const response = await this.makeRequest(endpoint, {
       ...options,
       method: "PATCH",
       body: body ? JSON.stringify(body) : undefined,
     });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `Request failed: ${response.status}`);
+    }
+
+    return response.json();
   }
 
   /**
    * DELETE request with authentication
    */
-  async delete(endpoint: string, options: RequestInit = {}): Promise<Response> {
-    return this.makeRequest(endpoint, {
+  async delete<T = any>(
+    endpoint: string,
+    options: RequestInit = {},
+  ): Promise<T> {
+    const response = await this.makeRequest(endpoint, {
       ...options,
       method: "DELETE",
     });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `Request failed: ${response.status}`);
+    }
+
+    // DELETE returns 204 No Content, return empty object
+    if (response.status === 204) {
+      return {} as T;
+    }
+
+    return response.json();
   }
 }
 

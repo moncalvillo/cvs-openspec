@@ -29,8 +29,8 @@ export default function CreateRoomScreen({ navigation }: any) {
     const result = await createRoom({
       name: name.trim(),
       mode,
-      score_edit_policy: scoreEditPolicy,
-      max_members: maxMembers,
+      scoreEditPolicy: scoreEditPolicy,
+      maxMembers: maxMembers,
     });
 
     if (result) {

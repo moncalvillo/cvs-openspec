@@ -27,8 +27,9 @@ export default function ScoreboardScreen({ route, navigation }: any) {
 
   const { room, loading: roomLoading } = useRoomDetails(roomId);
   const { members, loading, error, refresh } = useScoreboard(roomId);
-  const { updateScore, loading: scoreLoading } = useUpdateScore();
-  const { updateDisplayName, loading: nameLoading } = useUpdateDisplayName();
+  const { updateScore, loading: scoreLoading } = useUpdateScore(roomId);
+  const { updateDisplayName, loading: nameLoading } =
+    useUpdateDisplayName(roomId);
   const { leaveRoom, loading: leaveLoading } = useLeaveRoom();
 
   useEffect(() => {
@@ -42,8 +43,8 @@ export default function ScoreboardScreen({ route, navigation }: any) {
   };
 
   const handleScoreChange = async (targetDeviceId: string, delta: number) => {
-    const success = await updateScore(roomId, targetDeviceId, delta);
-    if (success) {
+    const result = await updateScore(targetDeviceId, delta);
+    if (result) {
       refresh();
     }
   };
@@ -54,12 +55,8 @@ export default function ScoreboardScreen({ route, navigation }: any) {
       return;
     }
 
-    const success = await updateDisplayName(
-      roomId,
-      myDeviceId,
-      newDisplayName.trim(),
-    );
-    if (success) {
+    const result = await updateDisplayName(myDeviceId, newDisplayName.trim());
+    if (result) {
       setEditingName(false);
       setNewDisplayName("");
       refresh();
@@ -73,9 +70,11 @@ export default function ScoreboardScreen({ route, navigation }: any) {
         text: "Leave",
         style: "destructive",
         onPress: async () => {
-          const success = await leaveRoom(roomId);
-          if (success) {
-            navigation.navigate("Home");
+          try {
+            await leaveRoom(roomId);
+            navigation.navigate("Home" as never);
+          } catch (err) {
+            // Error is handled by the hook
           }
         },
       },

@@ -1,10 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!,
-);
+import { deviceRepository } from "../repositories";
 
 /**
  * POST /api/devices
@@ -43,11 +38,7 @@ export async function registerDevice(req: Request, res: Response) {
     }
 
     // Check if device already exists
-    const { data: existingDevice } = await supabase
-      .from("devices")
-      .select("*")
-      .eq("device_id", deviceId)
-      .single();
+    const existingDevice = await deviceRepository.findByDeviceId(deviceId);
 
     if (existingDevice) {
       // Device already registered, return existing record
@@ -60,18 +51,7 @@ export async function registerDevice(req: Request, res: Response) {
     }
 
     // Register new device
-    const { data: newDevice, error } = await supabase
-      .from("devices")
-      .insert({ device_id: deviceId })
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Error registering device:", error);
-      return res.status(500).json({
-        error: "Failed to register device",
-      });
-    }
+    const newDevice = await deviceRepository.create(deviceId);
 
     return res.status(201).json({
       id: newDevice.id,

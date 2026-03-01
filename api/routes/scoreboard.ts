@@ -1,10 +1,5 @@
 import { Request, Response } from "express";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!,
-);
+import { roomRepository, roomMemberRepository } from "../repositories";
 
 interface ScoreboardMember {
   device_id: string;
@@ -30,29 +25,15 @@ export async function getScoreboard(
     }
 
     // Verify device is a member of the room
-    const { data: membership, error: memberError } = await supabase
-      .from("room_members")
-      .select("*")
-      .eq("device_id", deviceId)
-      .eq("room_id", roomId)
-      .single();
+    const isMember = await roomMemberRepository.exists(deviceId, roomId);
 
-    if (memberError || !membership) {
+    if (!isMember) {
       res.status(403).json({ error: "Not a member of this room" });
       return;
     }
 
     // Fetch all members sorted by score descending
-    const { data: members, error: membersError } = await supabase
-      .from("room_members")
-      .select("device_id, display_name, score, joined_at")
-      .eq("room_id", roomId)
-      .order("score", { ascending: false })
-      .order("joined_at", { ascending: true }); // Tie-breaker: earlier join wins
-
-    if (membersError) {
-      throw membersError;
-    }
+    const members = await roomMemberRepository.findByRoom(roomId);
 
     res.json({
       members: members || [],
@@ -85,39 +66,28 @@ export async function updateScore(req: Request, res: Response): Promise<void> {
     }
 
     // Fetch room to check score edit policy
-    const { data: room, error: roomError } = await supabase
-      .from("rooms")
-      .select("*")
-      .eq("id", roomId)
-      .single();
+    const room = await roomRepository.findById(roomId);
 
-    if (roomError || !room) {
+    if (!room) {
       res.status(404).json({ error: "Room not found" });
       return;
     }
 
     // Verify authenticated device is a member
-    const { data: authMember, error: authMemberError } = await supabase
-      .from("room_members")
-      .select("*")
-      .eq("device_id", deviceId)
-      .eq("room_id", roomId)
-      .single();
+    const isAuthMember = await roomMemberRepository.exists(deviceId, roomId);
 
-    if (authMemberError || !authMember) {
+    if (!isAuthMember) {
       res.status(403).json({ error: "Not a member of this room" });
       return;
     }
 
     // Verify target member exists
-    const { data: targetMember, error: targetError } = await supabase
-      .from("room_members")
-      .select("*")
-      .eq("device_id", targetDeviceId)
-      .eq("room_id", roomId)
-      .single();
+    const targetMember = await roomMemberRepository.findByDeviceAndRoom(
+      targetDeviceId,
+      roomId,
+    );
 
-    if (targetError || !targetMember) {
+    if (!targetMember) {
       res.status(404).json({ error: "Target member not found" });
       return;
     }
@@ -131,19 +101,11 @@ export async function updateScore(req: Request, res: Response): Promise<void> {
     }
 
     // Update score atomically
-    const newScore = targetMember.score + delta;
-
-    const { data: updatedMember, error: updateError } = await supabase
-      .from("room_members")
-      .update({ score: newScore })
-      .eq("device_id", targetDeviceId)
-      .eq("room_id", roomId)
-      .select()
-      .single();
-
-    if (updateError) {
-      throw updateError;
-    }
+    const updatedMember = await roomMemberRepository.updateScore(
+      targetDeviceId,
+      roomId,
+      delta,
+    );
 
     res.json(updatedMember);
   } catch (error: any) {
@@ -186,15 +148,15 @@ export async function updateDisplayName(
     }
 
     // Update display name
-    const { data: updatedMember, error: updateError } = await supabase
-      .from("room_members")
-      .update({ display_name: displayName.trim() })
-      .eq("device_id", targetDeviceId)
-      .eq("room_id", roomId)
-      .select()
-      .single();
+    const updatedMember = await roomMemberRepository.update(
+      targetDeviceId,
+      roomId,
+      {
+        displayName: displayName.trim(),
+      },
+    );
 
-    if (updateError || !updatedMember) {
+    if (!updatedMember) {
       res.status(404).json({ error: "Member not found" });
       return;
     }

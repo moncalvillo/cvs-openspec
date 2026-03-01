@@ -41,7 +41,7 @@ export function useCreateRoom() {
 
     try {
       const apiClient = new ApiClient();
-      const response = await apiClient.post<Room>("/rooms", params);
+      const response = (await apiClient.post("/rooms", params)) as Room;
       setRoom(response);
       return response;
     } catch (err: any) {

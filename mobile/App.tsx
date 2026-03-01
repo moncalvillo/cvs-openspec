@@ -13,9 +13,9 @@ import ScoreboardScreen from "./src/screens/ScoreboardScreen";
 const Stack = createNativeStackNavigator();
 
 export default function App() {
-  const { deviceId, loading, error } = useDeviceIdentity();
+  const { deviceId, isLoading, error } = useDeviceIdentity();
 
-  if (loading) {
+  if (isLoading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" color="#007AFF" />
@@ -27,7 +27,7 @@ export default function App() {
   if (error) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.errorText}>Error: {error}</Text>
+        <Text style={styles.errorText}>Error: {error.message || error}</Text>
         <Text style={styles.errorSubtext}>Please restart the app</Text>
       </View>
     );

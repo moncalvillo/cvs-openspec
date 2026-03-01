@@ -1,11 +1,6 @@
 import { Request, Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { roomRepository, roomMemberRepository } from "../repositories";
 import { generateInviteCode, isValidInviteCode } from "../utils/inviteCode";
-
-const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!,
-);
 
 interface CreateRoomRequest {
   name: string;
@@ -65,48 +60,46 @@ export async function createRoom(req: Request, res: Response): Promise<void> {
     }
 
     // Generate unique invite code with retry logic
-    let inviteCode: string;
     let attempt = 0;
     let success = false;
+    let createdRoom = null;
 
     while (attempt < MAX_INVITE_CODE_RETRIES && !success) {
-      inviteCode = generateInviteCode(7);
+      const inviteCode = generateInviteCode(7);
       attempt++;
 
-      // Attempt to insert room
-      const { data, error } = await supabase
-        .from("rooms")
-        .insert({
-          name: name.trim(),
-          creator_device_id: deviceId,
-          max_members: maxMembers,
-          mode,
-          score_edit_policy: scoreEditPolicy,
-          invite_code: inviteCode,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        // Check if it's a unique constraint violation on invite_code
-        if (error.code === "23505" && error.message.includes("invite_code")) {
+      try {
+        // Check if invite code already exists
+        const existingRoom = await roomRepository.findByInviteCode(inviteCode);
+        if (existingRoom) {
           // Collision detected, retry with new code
           continue;
         }
-        // Other error, throw
-        throw error;
-      }
 
-      // Success
-      res.status(201).json(data);
-      success = true;
+        // Attempt to create room
+        createdRoom = await roomRepository.create({
+          name: name.trim(),
+          createdBy: deviceId,
+          inviteCode,
+          scoreEditPolicy,
+          maxMembers,
+        });
+
+        success = true;
+      } catch (error: any) {
+        // Retry on collision
+        console.error("Error creating room:", error);
+      }
+    }
+
+    if (!success || !createdRoom) {
+      res.status(500).json({
+        error: "Failed to generate unique invite code after multiple attempts",
+      });
       return;
     }
 
-    // Failed after max retries
-    res.status(500).json({
-      error: "Failed to generate unique invite code after multiple attempts",
-    });
+    res.status(201).json(createdRoom);
   } catch (error: any) {
     console.error("Error creating room:", error);
     res.status(500).json({ error: "Failed to create room" });
@@ -126,18 +119,14 @@ export async function getRoomById(req: Request, res: Response): Promise<void> {
       return;
     }
 
-    const { data, error } = await supabase
-      .from("rooms")
-      .select("*")
-      .eq("id", roomId)
-      .single();
+    const room = await roomRepository.findById(roomId);
 
-    if (error || !data) {
+    if (!room) {
       res.status(404).json({ error: "Room not found" });
       return;
     }
 
-    res.json(data);
+    res.json(room);
   } catch (error: any) {
     console.error("Error fetching room:", error);
     res.status(500).json({ error: "Failed to fetch room" });
@@ -156,19 +145,9 @@ export async function listRooms(req: Request, res: Response): Promise<void> {
       return;
     }
 
-    // For now, return rooms created by this device
-    // Will be enhanced with room_members join in invites change
-    const { data, error } = await supabase
-      .from("rooms")
-      .select("*")
-      .eq("creator_device_id", deviceId)
-      .order("created_at", { ascending: false });
+    const rooms = await roomRepository.findByDevice(deviceId);
 
-    if (error) {
-      throw error;
-    }
-
-    res.json(data || []);
+    res.json(rooms || []);
   } catch (error: any) {
     console.error("Error listing rooms:", error);
     res.status(500).json({ error: "Failed to list rooms" });
@@ -189,19 +168,15 @@ export async function updateRoom(req: Request, res: Response): Promise<void> {
     }
 
     // Fetch room to check creator
-    const { data: room, error: fetchError } = await supabase
-      .from("rooms")
-      .select("*")
-      .eq("id", roomId)
-      .single();
+    const room = await roomRepository.findById(roomId);
 
-    if (fetchError || !room) {
+    if (!room) {
       res.status(404).json({ error: "Room not found" });
       return;
     }
 
     // Check if device is creator
-    if (room.creator_device_id !== deviceId) {
+    if (room.created_by !== deviceId) {
       res
         .status(403)
         .json({ error: "Only room creator can update room configuration" });
@@ -210,7 +185,7 @@ export async function updateRoom(req: Request, res: Response): Promise<void> {
 
     // Build update object from allowed fields
     const updates: any = {};
-    const { name, maxMembers, mode, scoreEditPolicy } = req.body;
+    const { name, maxMembers, scoreEditPolicy } = req.body;
 
     if (name !== undefined) {
       if (typeof name !== "string" || name.trim().length === 0) {
@@ -237,17 +212,17 @@ export async function updateRoom(req: Request, res: Response): Promise<void> {
           .json({ error: "Max members must be between 1 and 100" });
         return;
       }
-      // TODO: Add validation to prevent reducing below current member count
-      // This will be implemented in invites change when room_members table exists
-      updates.max_members = maxMembers;
-    }
-
-    if (mode !== undefined) {
-      if (!["individual", "teams"].includes(mode)) {
-        res.status(400).json({ error: "Mode must be 'individual' or 'teams'" });
+      // Check current member count
+      const currentCount = await roomMemberRepository.countByRoom(roomId);
+      if (maxMembers < currentCount) {
+        res
+          .status(400)
+          .json({
+            error: "Cannot reduce max members below current member count",
+          });
         return;
       }
-      updates.mode = mode;
+      updates.maxMembers = maxMembers;
     }
 
     if (scoreEditPolicy !== undefined) {
@@ -257,7 +232,7 @@ export async function updateRoom(req: Request, res: Response): Promise<void> {
           .json({ error: "Score edit policy must be 'own' or 'any'" });
         return;
       }
-      updates.score_edit_policy = scoreEditPolicy;
+      updates.scoreEditPolicy = scoreEditPolicy;
     }
 
     if (Object.keys(updates).length === 0) {
@@ -266,18 +241,9 @@ export async function updateRoom(req: Request, res: Response): Promise<void> {
     }
 
     // Update room
-    const { data, error } = await supabase
-      .from("rooms")
-      .update(updates)
-      .eq("id", roomId)
-      .select()
-      .single();
+    const updatedRoom = await roomRepository.update(roomId, updates);
 
-    if (error) {
-      throw error;
-    }
-
-    res.json(data);
+    res.json(updatedRoom);
   } catch (error: any) {
     console.error("Error updating room:", error);
     res.status(500).json({ error: "Failed to update room" });
@@ -304,39 +270,25 @@ export async function joinRoom(req: Request, res: Response): Promise<void> {
     }
 
     // Lookup room by invite code (case-insensitive)
-    const { data: room, error: roomError } = await supabase
-      .from("rooms")
-      .select("*")
-      .ilike("invite_code", inviteCode)
-      .single();
+    const room = await roomRepository.findByInviteCode(
+      inviteCode.toUpperCase(),
+    );
 
-    if (roomError || !room) {
+    if (!room) {
       res.status(404).json({ error: "Room not found" });
       return;
     }
 
     // Check if room is at capacity
-    const { count: memberCount, error: countError } = await supabase
-      .from("room_members")
-      .select("*", { count: "exact", head: true })
-      .eq("room_id", room.id);
+    const memberCount = await roomMemberRepository.countByRoom(room.id);
 
-    if (countError) {
-      throw countError;
-    }
-
-    if (memberCount !== null && memberCount >= room.max_members) {
+    if (room.max_members && memberCount >= room.max_members) {
       res.status(403).json({ error: "Room is at full capacity" });
       return;
     }
 
     // Check if device is already a member
-    const { data: existingMember, error: memberCheckError } = await supabase
-      .from("room_members")
-      .select("*")
-      .eq("device_id", deviceId)
-      .eq("room_id", room.id)
-      .single();
+    const existingMember = await roomMemberRepository.exists(deviceId, room.id);
 
     if (existingMember) {
       res
@@ -346,20 +298,14 @@ export async function joinRoom(req: Request, res: Response): Promise<void> {
     }
 
     // Create membership
-    const { data: membership, error: insertError } = await supabase
-      .from("room_members")
-      .insert({
-        device_id: deviceId,
-        room_id: room.id,
-        score: 0,
-        display_name: null,
-      })
-      .select()
-      .single();
+    const membership = await roomMemberRepository.create({
+      deviceId,
+      roomId: room.id,
+      displayName: null,
+    });
 
-    if (insertError) {
-      throw insertError;
-    }
+    // Increment member count
+    await roomRepository.incrementMemberCount(room.id);
 
     // Return room details and membership
     res.status(201).json({
@@ -386,28 +332,18 @@ export async function leaveRoom(req: Request, res: Response): Promise<void> {
     }
 
     // Check if device is a member
-    const { data: member, error: memberError } = await supabase
-      .from("room_members")
-      .select("*")
-      .eq("device_id", deviceId)
-      .eq("room_id", roomId)
-      .single();
+    const isMember = await roomMemberRepository.exists(deviceId, roomId);
 
-    if (memberError || !member) {
+    if (!isMember) {
       res.status(404).json({ error: "Not a member of this room" });
       return;
     }
 
     // Delete membership
-    const { error: deleteError } = await supabase
-      .from("room_members")
-      .delete()
-      .eq("device_id", deviceId)
-      .eq("room_id", roomId);
+    await roomMemberRepository.delete(deviceId, roomId);
 
-    if (deleteError) {
-      throw deleteError;
-    }
+    // Decrement member count
+    await roomRepository.decrementMemberCount(roomId);
 
     res.status(204).send();
   } catch (error: any) {
