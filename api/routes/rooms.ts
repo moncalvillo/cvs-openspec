@@ -104,11 +104,9 @@ export async function createRoom(req: Request, res: Response): Promise<void> {
     }
 
     // Failed after max retries
-    res
-      .status(500)
-      .json({
-        error: "Failed to generate unique invite code after multiple attempts",
-      });
+    res.status(500).json({
+      error: "Failed to generate unique invite code after multiple attempts",
+    });
   } catch (error: any) {
     console.error("Error creating room:", error);
     res.status(500).json({ error: "Failed to create room" });
@@ -283,5 +281,137 @@ export async function updateRoom(req: Request, res: Response): Promise<void> {
   } catch (error: any) {
     console.error("Error updating room:", error);
     res.status(500).json({ error: "Failed to update room" });
+  }
+}
+
+/**
+ * POST /api/rooms/join/:inviteCode - Join a room via invite code
+ */
+export async function joinRoom(req: Request, res: Response): Promise<void> {
+  try {
+    const { inviteCode } = req.params;
+    const deviceId = (req as any).deviceId;
+
+    if (!deviceId) {
+      res.status(401).json({ error: "Device ID required" });
+      return;
+    }
+
+    // Validate invite code format
+    if (!isValidInviteCode(inviteCode)) {
+      res.status(400).json({ error: "Invalid invite code format" });
+      return;
+    }
+
+    // Lookup room by invite code (case-insensitive)
+    const { data: room, error: roomError } = await supabase
+      .from("rooms")
+      .select("*")
+      .ilike("invite_code", inviteCode)
+      .single();
+
+    if (roomError || !room) {
+      res.status(404).json({ error: "Room not found" });
+      return;
+    }
+
+    // Check if room is at capacity
+    const { count: memberCount, error: countError } = await supabase
+      .from("room_members")
+      .select("*", { count: "exact", head: true })
+      .eq("room_id", room.id);
+
+    if (countError) {
+      throw countError;
+    }
+
+    if (memberCount !== null && memberCount >= room.max_members) {
+      res.status(403).json({ error: "Room is at full capacity" });
+      return;
+    }
+
+    // Check if device is already a member
+    const { data: existingMember, error: memberCheckError } = await supabase
+      .from("room_members")
+      .select("*")
+      .eq("device_id", deviceId)
+      .eq("room_id", room.id)
+      .single();
+
+    if (existingMember) {
+      res
+        .status(409)
+        .json({ error: "Device is already a member of this room" });
+      return;
+    }
+
+    // Create membership
+    const { data: membership, error: insertError } = await supabase
+      .from("room_members")
+      .insert({
+        device_id: deviceId,
+        room_id: room.id,
+        score: 0,
+        display_name: null,
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      throw insertError;
+    }
+
+    // Return room details and membership
+    res.status(201).json({
+      room,
+      membership,
+    });
+  } catch (error: any) {
+    console.error("Error joining room:", error);
+    res.status(500).json({ error: "Failed to join room" });
+  }
+}
+
+/**
+ * DELETE /api/rooms/:roomId/leave - Leave a room
+ */
+export async function leaveRoom(req: Request, res: Response): Promise<void> {
+  try {
+    const { roomId } = req.params;
+    const deviceId = (req as any).deviceId;
+
+    if (!deviceId) {
+      res.status(401).json({ error: "Device ID required" });
+      return;
+    }
+
+    // Check if device is a member
+    const { data: member, error: memberError } = await supabase
+      .from("room_members")
+      .select("*")
+      .eq("device_id", deviceId)
+      .eq("room_id", roomId)
+      .single();
+
+    if (memberError || !member) {
+      res.status(404).json({ error: "Not a member of this room" });
+      return;
+    }
+
+    // Delete membership
+    const { error: deleteError } = await supabase
+      .from("room_members")
+      .delete()
+      .eq("device_id", deviceId)
+      .eq("room_id", roomId);
+
+    if (deleteError) {
+      throw deleteError;
+    }
+
+    res.status(204).send();
+  } catch (error: any) {
+    console.error("Error leaving room:", error);
+    res.status(500).json({ error: "Failed to leave room" });
   }
 }
