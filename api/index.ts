@@ -1,5 +1,8 @@
-import express, { Request, Response, NextFunction } from "express";
+// Load environment variables FIRST, before any other imports
 import { config } from "dotenv";
+config();
+
+import express, { Request, Response, NextFunction } from "express";
 import {
   createRoom,
   getRoomById,
@@ -15,9 +18,6 @@ import {
   updateDisplayName,
 } from "./routes/scoreboard";
 import { validateDeviceId } from "./middleware/auth";
-
-// Load environment variables
-config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
