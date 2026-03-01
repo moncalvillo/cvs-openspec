@@ -7,6 +7,8 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+*.pid
+server.log
 
 # Dependencies (se gestionan por carpeta)
 node_modules/
@@ -18,6 +20,26 @@ build/
 
 # Environment variables
 .env
+.env.local
+.env.*.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Test coverage
+coverage/
+.nyc_output/
+
+# Mobile
+mobile/.expo/
+mobile/.expo-shared/
 .env.local
 .env.*.local
 

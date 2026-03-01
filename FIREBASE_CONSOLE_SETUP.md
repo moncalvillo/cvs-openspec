@@ -3,9 +3,11 @@
 ## 1. Security Rules
 
 ### Location
+
 https://console.firebase.google.com/project/count-vs/firestore/rules
 
 ### Steps
+
 1. Open the Firebase Console link above
 2. Click on "Rules" tab in Firestore Database
 3. Copy the entire content from `firestore.rules` file
@@ -23,9 +25,11 @@ https://console.firebase.google.com/project/count-vs/firestore/rules
 This index is required to fix the "list rooms" endpoint (GET /api/rooms).
 
 #### Location
+
 https://console.firebase.google.com/project/count-vs/firestore/indexes
 
 #### Steps
+
 1. Open the Firebase Console link above
 2. Click "Add Index" or "Create Index"
 3. Configure the index:
@@ -47,6 +51,7 @@ https://console.firebase.google.com/project/count-vs/firestore/indexes
 After applying the rules and creating the index, test the following endpoints:
 
 ### Test Security Rules
+
 ```bash
 cd /Users/moncalvillo/SideProjects/cvs-openspec/api
 npm run dev
@@ -56,6 +61,7 @@ bash test-endpoints.sh
 ```
 
 ### Expected Results
+
 - All device registration operations should work
 - Room creation should succeed
 - Joining rooms should work
@@ -66,14 +72,17 @@ bash test-endpoints.sh
 ## Troubleshooting
 
 ### If you see "PERMISSION_DENIED"
+
 - Double-check that the rules were published correctly
 - Ensure the device exists in the `devices` collection before accessing rooms
 
 ### If you see "FAILED_PRECONDITION" (Error 9)
+
 - The index is not ready yet (wait a few more seconds)
 - Or the index was not created correctly (check the index configuration)
 
 ### To verify index is active
+
 1. Go to https://console.firebase.google.com/project/count-vs/firestore/indexes
 2. Check that the `members` collection group index shows status: "Enabled"
 3. If status is "Building", wait for it to complete
