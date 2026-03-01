@@ -307,6 +307,7 @@ api/
 To switch between Firebase and Supabase (or add new providers):
 
 1. Set `DATABASE_PROVIDER` in `.env`:
+
    ```bash
    DATABASE_PROVIDER=firebase  # or supabase
    ```
