@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper function to check if device is registered
+    function isRegisteredDevice(deviceId) {
+      return exists(/databases/$(database)/documents/devices/$(deviceId));
+    }
+
+    // Devices collection - allow creation and read only
+    match /devices/{deviceId} {
+      allow create: if true;
+      allow read: if true;
+      allow update, delete: if false;
+    }
+
+    // Rooms collection
+    match /rooms/{roomId} {
+      allow read: if true; // Anyone can read rooms (for invite codes)
+      allow create: if request.auth != null || isRegisteredDevice(request.resource.data.created_by);
+      allow update: if request.auth != null || isRegisteredDevice(request.resource.data.created_by);
+      allow delete: if false; // Prevent room deletion
+
+      // Room members subcollection
+      match /members/{deviceId} {
+        allow read: if true; // Members can see all members
+        allow create: if request.auth != null || isRegisteredDevice(deviceId);
+        allow update: if request.auth != null || isRegisteredDevice(deviceId);
+        allow delete: if request.auth != null || isRegisteredDevice(deviceId);
+      }
+    }
+  }
+}
